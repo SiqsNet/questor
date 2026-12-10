@@ -1,0 +1,40 @@
+# Lokalne materiały redakcyjne
+/redakcja/
+/PODGLAD.html
+
+# Dane, poświadczenia i artefakty lokalne
+.env
+.env.*
+!.env.example
+private/
+Wydanie/
+wydanie-v*/
+Aktualizacje-WWW/
+node_modules/
+dist/
+target/
+.linux-build/
+.superpowers/
+.codex/
+.agents/
+*.log
+*.err
+*.sqlite*
+*.db
+*.db-*
+*.dpapi
+*.pem
+*.key
+*.pfx
+*.p12
+*.zip
+*.exe
+*.deb
+*.lnk
+*.obj
+/ClaudeProxyTauri/src-tauri/gen/
+
+# Publikujemy wyłącznie skrypty testowe, bez toolchaina i cache
+**/.tools/*
+!**/.tools/*.cjs
+!**/.tools/lib/

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": ["deb"],
+    "icon": ["icons/icon.png"],
+    "category": "Utility",
+    "shortDescription": "Quaestor: przestrzeń do pracy z AI i agentami lokalnymi",
+    "longDescription": "Quaestor: czat przez Claude Proxy, OpenAI i OpenRouter, agent lokalny (PowerShell 7, SSH, przeglądarka) z zatwierdzaniem akcji, serwer i klient MCP.",
+    "publisher": "Grupa WP",
+    "linux": {
+      "deb": {
+        "recommends": ["nodejs", "openssh-client"],
+        "provides": ["claude-proxy-tauri"],
+        "conflicts": ["claude-proxy-tauri"],
+        "replaces": ["claude-proxy-tauri"],
+        "section": "utils"
+      }
+    }
+  }
+}

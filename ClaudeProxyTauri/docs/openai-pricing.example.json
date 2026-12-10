@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "enabled": true,
+  "currency": "USD",
+  "unit": "per_million_tokens",
+  "verified_on": "2026-11-23",
+  "source": "https://developers.openai.com/api/docs/pricing",
+  "default_service_tier": "default",
+  "missing_cache_policy": "conservative",
+  "rates": [
+    {
+      "model": "gpt-6.1-sol",
+      "aliases": [],
+      "service_tiers": [
+        "default",
+        "standard"
+      ],
+      "input_usd_per_million": 2,
+      "cached_input_usd_per_million": 0.1,
+      "cache_write_usd_per_million": 2.5,
+      "output_usd_per_million": 10,
+      "max_input_tokens": 1050000,
+      "long_context": {
+        "threshold_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "aliases": [],
+      "service_tiers": [
+        "priority",
+        "fast"
+      ],
+      "input_usd_per_million": 4,
+      "cached_input_usd_per_million": 0.2,
+      "cache_write_usd_per_million": 5,
+      "output_usd_per_million": 20,
+      "max_input_tokens": 1050000,
+      "long_context": {
+        "threshold_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "aliases": [],
+      "service_tiers": [
+        "default",
+        "standard"
+      ],
+      "input_usd_per_million": 2,
+      "cached_input_usd_per_million": 0.1,
+      "cache_write_usd_per_million": 2.5,
+      "output_usd_per_million": 10,
+      "max_input_tokens": 272000,
+      "long_context": null
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "aliases": [],
+      "service_tiers": [
+        "priority",
+        "fast"
+      ],
+      "input_usd_per_million": 4,
+      "cached_input_usd_per_million": 0.2,
+      "cache_write_usd_per_million": 5,
+      "output_usd_per_million": 20,
+      "max_input_tokens": 272000,
+      "long_context": null
+    },
+    {
+      "model": "gpt-6.2-astra",
+      "aliases": [],
+      "service_tiers": [
+        "default",
+        "standard"
+      ],
+      "input_usd_per_million": 8,
+      "cached_input_usd_per_million": 0.4,
+      "cache_write_usd_per_million": 10,
+      "output_usd_per_million": 40,
+      "max_input_tokens": 272000,
+      "long_context": null
+    },
+    {
+      "model": "gpt-6.2-astra",
+      "aliases": [],
+      "service_tiers": [
+        "priority",
+        "fast"
+      ],
+      "input_usd_per_million": 16,
+      "cached_input_usd_per_million": 0.8,
+      "cache_write_usd_per_million": 20,
+      "output_usd_per_million": 80,
+      "max_input_tokens": 272000,
+      "long_context": null
+    },
+    {
+      "model": "gpt-6-luna",
+      "aliases": [],
+      "service_tiers": [
+        "default",
+        "standard"
+      ],
+      "input_usd_per_million": 0.1,
+      "cached_input_usd_per_million": 0.01,
+      "cache_write_usd_per_million": 0.125,
+      "output_usd_per_million": 0.5,
+      "max_input_tokens": 1050000,
+      "long_context": {
+        "threshold_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    {
+      "model": "gpt-6-luna",
+      "aliases": [],
+      "service_tiers": [
+        "priority",
+        "fast"
+      ],
+      "input_usd_per_million": 0.2,
+      "cached_input_usd_per_million": 0.02,
+      "cache_write_usd_per_million": 0.25,
+      "output_usd_per_million": 1,
+      "max_input_tokens": 1050000,
+      "long_context": {
+        "threshold_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    }
+  ]
+}
