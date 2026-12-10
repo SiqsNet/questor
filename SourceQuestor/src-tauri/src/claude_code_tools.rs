@@ -58,7 +58,11 @@ fn approved(state: &AppState, conv: &str, command: &str) -> Result<bool, String>
 
 /// Narzędzia dla Claude Code: polecenie wraca z pseudonimów do prawdziwych wartości, a wynik dostaje pseudonimy.
 pub async fn call(state: Arc<AppState>, task_id: &str, name: &str, mut args: Value) -> Result<Value, String> {
-    if crate::library::NAMES.contains(&name) {return crate::library_mcp::call(state,task_id,name,args);}
+    if crate::library::NAMES.contains(&name) {
+        crate::pseudonyms::unmask_value(&state,&mut args);
+        let mut result=crate::library_mcp::call(state.clone(),task_id,name,args)?;
+        crate::pseudonyms::mask_value(&state,&mut result);return Ok(result);
+    }
     crate::pseudonyms::unmask_value(&state, &mut args);
     let codex = state.codex.active(task_id);
     if codex && matches!(name, SSH_RUN|TERMINAL_RUN) && crate::codex::config(&state)?.permission_mode=="plan" {
@@ -156,6 +160,6 @@ mod tests {
         let state = Arc::new(AppState::open(&dir.path().join("t.sqlite3")).unwrap());
         let error = call(state, "nieznane", SSH_RUN, json!({"command":"id"})).await.unwrap_err();
         assert!(error.contains("nie pochodzi z zadania"), "{error}");
-        assert_eq!(specs().iter().map(|s| s["name"].as_str().unwrap()).collect::<Vec<_>>(), [SSH_STATUS, SSH_RUN, TERMINAL_STATUS, TERMINAL_RUN, TERMINAL_SCREEN]);
+        assert_eq!(specs().iter().map(|s| s["name"].as_str().unwrap()).collect::<Vec<_>>(), [SSH_STATUS, SSH_RUN, TERMINAL_STATUS, TERMINAL_RUN, TERMINAL_SCREEN,"search_library","load_skill","read_skill_file","read_reference"]);
     }
 }

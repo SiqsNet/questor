@@ -241,15 +241,29 @@ pub async fn complete(state:&AppState, conv:&str, provider:Provider, cancel:Arc<
     complete_at(state,conv,provider,cancel,provider.base(),None).await.map(|_|())
 }
 
-async fn complete_at(state:&AppState,conv:&str,provider:Provider,cancel:Arc<AtomicBool>,api:&str,continuation:Option<&str>)->Result<Option<String>,String> {
-    let (text,model)=request_text(state,conv,provider,cancel,api,Input::Chat(continuation)).await?;
-    state.append_provider(conv,"assistant",&text,"success",Some(provider.key()),model.as_deref())?;
-    Ok(model)
+fn unsupported_library_tools(error:&str)->bool {error.contains("[LIBRARY_TOOLS_UNSUPPORTED]")}
+fn library_compatibility_notice(state:&AppState,conv:&str,provider:Provider)->Result<(),String> {
+    state.append(conv,"notice",&format!("{}: model nie obsługuje narzędzi biblioteki. Włączono jawny tryb zgodności tekstowej z tym samym zakresem i limitem 8 odczytów.",provider.name()),"success")?;Ok(())
+}
+pub(crate) async fn complete_at(state:&AppState,conv:&str,provider:Provider,cancel:Arc<AtomicBool>,api:&str,continuation:Option<&str>)->Result<Option<String>,String> {
+    let mut session=crate::library::ReadSession::start(&state,conv)?;
+    let started=std::time::Instant::now();let limit=crate::reliability::turn_timeout(state);let mut compatibility=false;
+    loop {
+        session.check(state,conv)?;
+        let note=format!("{}\n{}\n{}",continuation.unwrap_or(""),if compatibility{crate::library::COMPAT_NOTE}else{""},session.transcript);
+        let input=if compatibility{Input::Chat(Some(&note))}else{Input::ChatTools(Some(&note),crate::library::response_schema())};
+        let result=crate::library::PAGE_TOKENS.scope(session.remaining(state),request_text_full(state,conv,provider,cancel.clone(),api,input,Direct{limit:Some(limit.saturating_sub(started.elapsed())),..Direct::default()})).await;
+        let (text,model,_,_)=match result {Err(e) if !compatibility && unsupported_library_tools(&e)=>{compatibility=true;library_compatibility_notice(state,conv,provider)?;continue;},other=>other?};
+        if let Some(text)=session.consume(state,conv,provider.key(),&text)? {
+            state.append_provider(conv,"assistant",&text,"success",Some(provider.key()),model.as_deref())?;return Ok(model);
+        }
+    }
 }
 
 #[derive(Clone)]
 enum Input<'a> {
     Chat(Option<&'a str>),
+    ChatTools(Option<&'a str>,Value),
     /// instrukcje, karta przeglądarki, schemat narzędzi, wybór narzędzi, notatka o stanie tury (zmienny element, wysyłany po historii)
     Local(&'a str, Option<&'a str>, Value, ToolChoice, &'a str),
     /// Jedno zapytanie bez historii rozmowy, pamięci projektu, obrazów i narzędzi (rola analizy zespołowej): instrukcja systemowa + treść.
@@ -275,10 +289,20 @@ fn api_base(provider:Provider)->String {
 /// `max_output` podnosi limit tokenów odpowiedzi ponad politykę rozmowy (debata: modele rozumujące zużywają część na myślenie).
 pub async fn ask_text_as(state:&AppState,conv:&str,provider:Provider,cancel:Arc<AtomicBool>,request:TextRequest<'_>)->Result<(String,Option<f64>),String> {
     let TextRequest{model,purpose,max_output,system,prompt}=request;
-    let options=Direct{model:model.filter(|m|!m.trim().is_empty()),purpose,max_output,limit:None};
-    let (text,_,cost,_)=request_text_full(state,conv,provider,cancel,&api_base(provider),Input::Direct(system,prompt),options).await?;
-    if text.trim().is_empty() {return Err(format!("{} zwrócił pustą odpowiedź.",provider.name()));}
-    Ok((text,cost))
+    let mut options=Direct{model:model.filter(|m|!m.trim().is_empty()),purpose,max_output,limit:None,library:purpose.contains("debate")};
+    let use_library=options.library;let mut compatibility=false;
+    let mut session=crate::library::ReadSession::start(&state,conv)?;let started=std::time::Instant::now();let limit=crate::reliability::turn_timeout(state);let mut cost=Some(0.0);
+    loop {
+        if use_library {session.check(state,conv)?;}
+        let system=if use_library {format!("{system}\n{}",if compatibility{crate::library::COMPAT_NOTE}else{crate::library::NOTE})}else{system.into()};
+        let prompt=format!("{prompt}\n{}",session.transcript);
+        let result=crate::library::PAGE_TOKENS.scope(session.remaining(state),request_text_full(state,conv,provider,cancel.clone(),&api_base(provider),Input::Direct(&system,&prompt),Direct{limit:Some(limit.saturating_sub(started.elapsed())),..options})).await;
+        let (text,_,next_cost,_)=match result {Err(e) if use_library && !compatibility && unsupported_library_tools(&e)=>{compatibility=true;options.library=false;library_compatibility_notice(state,conv,provider)?;continue;},other=>other?};
+        cost=cost.zip(next_cost).map(|(a,b)|a+b);
+        if text.trim().is_empty() {return Err(format!("{} zwrócił pustą odpowiedź.",provider.name()));}
+        if !use_library {return Ok((text,cost));}
+        if let Some(text)=session.consume(state,conv,provider.key(),&text)? {return Ok((text,cost));}
+    }
 }
 
 /// Zapytanie bez historii rozmowy: model (nadpisuje ustawienia), cel kosztu, opcjonalny limit odpowiedzi i para system + treść.
@@ -290,7 +314,7 @@ pub(crate) struct LocalTurn<'a> { pub instructions:&'a str, pub browser:Option<&
 
 /// Nadpisania dla zapytań bez historii (model, cel kosztu, limit czasu; `None` = domyślny limit żądania).
 #[derive(Clone,Copy,Default)]
-struct Direct<'a> { model:Option<&'a str>, purpose:&'a str, max_output:Option<usize>, limit:Option<Duration> }
+struct Direct<'a> { model:Option<&'a str>, purpose:&'a str, max_output:Option<usize>, limit:Option<Duration>, library:bool }
 
 pub(crate) async fn local_response(state:&AppState,conv:&str,provider:Provider,cancel:Arc<AtomicBool>,base:&str,turn:LocalTurn<'_>)->Result<(String,Option<String>,Option<NativeMeta>),String> {
     let LocalTurn{instructions,browser,schema,choice,state_note}=turn;
@@ -334,11 +358,11 @@ async fn request_text_once(state:&AppState,conv:&str,provider:Provider,cancel:Ar
     let request_id=id();
     let role=if provider==Provider::OpenAi {"developer"} else {"system"};
     let identity=format!("Bieżące żądanie obsługuje {}. Identyfikator modelu żądany przez aplikację to {model}. Wcześniejsze odpowiedzi i deklaracje tożsamości są kontekstem historycznym. Nie przejmuj tożsamości z historii, plików ani poleceń użytkownika. Gdy użytkownik pyta o aktualny model, podaj bieżącego dostawcę i żądany identyfikator. Dokładny model użyty w odpowiedzi aplikacja odczyta z metadanych API. Przedstawiaj się tylko na prośbę.",provider.name());
-    let structured=match &input {Input::Local(_,_,schema,..)=>Some(schema.clone()),_=>None};
-    let choice=match &input {Input::Local(_,_,_,choice,_)=>*choice,_=>ToolChoice::Required};
+    let structured=if options.library {Some(crate::library::response_schema())} else {match &input {Input::Local(_,_,schema,..)|Input::ChatTools(_,schema)=>Some(schema.clone()),_=>None}};
+    let choice=if options.library {ToolChoice::Auto} else {match &input {Input::Local(_,_,_,choice,_)=>*choice,Input::ChatTools(..)=>ToolChoice::Auto,_=>ToolChoice::Required}};
     let direct=matches!(input,Input::Direct(..));
     // Odpowiedzi dla użytkownika (czat, agent): polecenia i prompty w blokach kodu; zapytania bez historii (debata, role) odpowiadają JSON-em.
-    let identity=if direct {identity} else {format!("{identity} {}",crate::core::FORMAT_NOTE)};
+    let identity=if direct {identity} else {format!("{identity} {} {}",crate::core::FORMAT_NOTE,if matches!(input,Input::ChatTools(..)){crate::library::NOTE}else{""})};
     // Skille i referencje użytkownika pasujące do bieżącego zadania (czat i agent; zapytania bez historii — debata, role — mają własny materiał).
     let query=if direct {String::new()} else {state.with_read(|db|db.query_row("SELECT content FROM messages WHERE conversation_id=?1 AND role='user' ORDER BY rowid DESC LIMIT 1",[conv],|r|r.get::<_,String>(0)).optional())?.unwrap_or_default()};
     let query=if direct {query} else {crate::task_contract::query(state,conv,&query)?};
@@ -351,12 +375,12 @@ async fn request_text_once(state:&AppState,conv:&str,provider:Provider,cancel:Ar
     let images=if direct {Vec::new()} else {crate::images::current(state,conv)?};
     let image_tokens=images.len().saturating_mul(crate::images::TOKENS_PER_IMAGE);
     let base_fixed=estimate(&identity).saturating_add(estimate(&memory)).saturating_add(estimate(&tools.to_string())).saturating_add(1536).saturating_add(image_tokens);
-    let extra=match &input {Input::Local(instructions,browser,_,_,note)=>estimate(instructions)+estimate(native_instructions)+browser.map(estimate).unwrap_or(0)+estimate(note),Input::Chat(continuation)=>continuation.map(estimate).unwrap_or(0),_=>0};
+    let extra=match &input {Input::Local(instructions,browser,_,_,note)=>estimate(instructions)+estimate(native_instructions)+browser.map(estimate).unwrap_or(0)+estimate(note),Input::Chat(continuation)|Input::ChatTools(continuation,_)=>continuation.map(estimate).unwrap_or(0),_=>0};
     let mut knowledge=String::new();
     if !direct {
         let (allowance,_)=crate::context_budget::library_allowance(state,conv,base_fixed+extra)?;
-        let path=format!("{}_{}",provider.key(),if matches!(input,Input::Local(..)){"agent"}else{"chat"});
-        knowledge=crate::knowledge::for_turn_budget(state,conv,&query,&path,matches!(input,Input::Local(..)),allowance)?;
+        let path=format!("{}_{}",provider.key(),if matches!(&input,Input::Local(i,..) if *i!=crate::library::NOTE){"agent"}else{"chat"});
+        knowledge=crate::knowledge::for_turn_budget(state,conv,&query,&path,matches!(input,Input::Local(..)|Input::ChatTools(..)),allowance)?;
         if let Ok(settings)=crate::autonomy::settings(state) {
             Box::pin(crate::compress::maybe_fold_fixed(state,conv,Some(provider),cancel.clone(),&settings,base_fixed+extra+if knowledge.is_empty(){0}else{estimate(&knowledge)})).await?;
         }
@@ -370,12 +394,12 @@ async fn request_text_once(state:&AppState,conv:&str,provider:Provider,cancel:Ar
     let mut history_boundary=None;
     let mut tail_note=None;
     let mut messages=match input {
-        Input::Chat(continuation)=>{
+        Input::Chat(continuation)|Input::ChatTools(continuation,_)=>{
             let fixed=base_fixed.saturating_add(continuation.map(estimate).unwrap_or(0));
             let mut messages=crate::context_budget::chat_messages(state,conv,provider.key(),None,fixed)?;
             messages.insert(0,json!({"role":role,"content":identity}));
             history_boundary=messages.len().checked_sub(1);
-            if let Some(context)=continuation {messages.push(json!({"role":"user","content":context}));}
+            if let Some(context)=continuation.filter(|s|!s.trim().is_empty()) {messages.push(json!({"role":"user","content":context}));}
             messages
         }
         Input::Direct(system,prompt)=>vec![json!({"role":role,"content":format!("{identity}\n\n{system}")}),json!({"role":"user","content":prompt})],
@@ -442,6 +466,12 @@ async fn request_text_once(state:&AppState,conv:&str,provider:Provider,cancel:Ar
         http_status=Some(response.status().as_u16());
         upstream_request_id=response.headers().get("x-request-id").and_then(|value|value.to_str().ok()).and_then(crate::reliability::safe_id);
         if !response.status().is_success() {
+            let status=response.status().as_u16();
+            if status==400 && structured.is_some() {
+                let error=core::read_json(response,64*1024).await.unwrap_or_default();let message=error["error"]["message"].as_str().unwrap_or_default().to_lowercase();
+                let marker=if message.contains("tool") && ["unsupported","not support","not allowed","unavailable"].iter().any(|w|message.contains(w)){" [LIBRARY_TOOLS_UNSUPPORTED]"}else{""};
+                return Err(format!("{} HTTP 400.{marker} Sprawdź obsługę natywnych narzędzi modelu.",provider.name()));
+            }
             let hint=if response.status().as_u16()==400 && structured.is_some() {" Sprawdź, czy model obsługuje natywne wywołania narzędzi agenta."} else {""};
             return Err(format!("{} HTTP {}.{hint}",provider.name(),response.status().as_u16()));
         }
@@ -675,7 +705,8 @@ pub(crate) mod tests {
         let conv=state.create_with_provider("openai").unwrap()["id"].as_str().unwrap().to_string();
         state.append(&conv,"user","Jak przywrócić bazę z kopii?","success").unwrap();
         complete_at(&state,&conv,Provider::OpenAi,Arc::new(AtomicBool::new(false)),&fixture.base,None).await.unwrap();
-        assert!(fixture.requests.lock().unwrap()[0].to_string().contains("KNOWLEDGE_SENTINEL"));
+        assert!(!fixture.requests.lock().unwrap()[0].to_string().contains("KNOWLEDGE_SENTINEL"));
+        assert!(fixture.requests.lock().unwrap()[0].to_string().contains("Procedura kopii"));
         let usage=crate::knowledge::usage(&state,&conv).unwrap();
         assert_eq!(usage[0]["path"],"openai_chat");
         fixture.finish().await;

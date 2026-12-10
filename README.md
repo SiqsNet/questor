@@ -1,3 +1,21 @@
+## Pobieranie
+
+**Quaestor 0.5.1**
+
+| System | Pobierz | Kompilacja |
+| --- | --- | --- |
+| Windows x64 | **[Pełna paczka portable ZIP](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor-windows-x64-portable.zip)** | 10.12.2026 |
+| Windows x64 | [Sam plik Quaestor.exe](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor.exe) | 10.12.2026 |
+| Ubuntu / Debian amd64 | **[Pakiet DEB](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor_0.5.1_amd64.deb)** | 16.11.2026 |
+
+**Windows:** pobierz i wypakuj ZIP, następnie uruchom `Quaestor.exe`. Zachowaj katalogi `browser-runtime` i `docs`. Sam EXE jest dostępny do ręcznej podmiany w kompletnej instalacji; obsługa przeglądarki wymaga runtime’u z ZIP. Wymagany WebView2.
+
+**Linux:** pobierz DEB i zainstaluj przez `sudo apt install ./Quaestor_0.5.1_amd64.deb`. Jest to starsza gotowa kompilacja, która nie obejmuje wszystkich późniejszych zmian w kodzie `main`.
+
+[Sumy kontrolne SHA-256](release/SHA256SUMS) · [Pliki i instrukcja pobierania](release/README.md)
+
+---
+
 <p align="center">
   <img src="assets/quaestor.png" alt="Quaestor" width="96" />
 </p>
@@ -9,6 +27,7 @@
 <p align="center">Aplikacja desktopowa łącząca dostawców AI, lokalnych agentów, terminal SSH i pamięć projektu.</p>
 
 <p align="center">
+  <a href="#pobieranie">Pobieranie</a> ·
   <a href="#szybki-start">Szybki start</a> ·
   <a href="#zobacz-aplikację">Zrzuty ekranu</a> ·
   <a href="#jak-działa-quaestor">Architektura</a> ·
@@ -18,7 +37,7 @@
 
 <p align="center">Windows x64 · Linux x64 · Tauri 2 · Rust · React · SQLite · MCP</p>
 
-> **Zrzuty demonstracyjne.** Zrzuty przedstawiają rzeczywisty interfejs aplikacji z demonstracyjnymi danymi i atrapą backendu. Nazwy hostów, odpowiedzi AI oraz statystyki na obrazach są przykładowe. W tym katalogu nie ma instalatora ani prywatnej konfiguracji.
+> **Zrzuty demonstracyjne.** Zrzuty przedstawiają rzeczywisty interfejs aplikacji z demonstracyjnymi danymi i atrapą backendu. Nazwy hostów, odpowiedzi AI oraz statystyki na obrazach są przykładowe. Obrazy nie przedstawiają prywatnej konfiguracji.
 
 ![Czat i terminal obok siebie](assets/chat-terminal.png)
 
@@ -53,7 +72,7 @@ Pełny opis i ograniczenia: [katalog funkcji](docs/FUNKCJE.md).
 
 ### Windows
 
-1. Przygotuj kompletne wydanie Windows i zachowaj strukturę jego katalogów. Uruchom `Quaestor.exe`. Oprócz EXE wydanie zawiera pliki potrzebne m.in. do obsługi przeglądarki.
+1. Pobierz [pełną paczkę Windows portable](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor-windows-x64-portable.zip), wypakuj ją i uruchom `Quaestor.exe`. Zachowaj strukturę katalogów — oprócz EXE wydanie zawiera pliki potrzebne m.in. do obsługi przeglądarki.
 2. W **Ustawieniach → Konfiguracja AI** skonfiguruj wybranego dostawcę. Jeśli używasz lokalnego agenta, przejdź do sekcji **Claude Code** albo **Codex** i wskaż jego instalację.
 3. Utwórz rozmowę i wybierz wykonawcę. Do zwykłej rozmowy wystarcza tryb **Czat**. Do pracy na plikach wybierz **Agent lokalny** i istniejący folder roboczy.
 4. Zacznij od odczytu i propozycji zmiany. Przejrzyj kartę działania przed zatwierdzeniem. Tryb autonomiczny włącz dopiero po sprawdzeniu jego zgód i budżetów.

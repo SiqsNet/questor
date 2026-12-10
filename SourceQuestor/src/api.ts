@@ -108,7 +108,7 @@ export const api = {
   exportConversation: (id: string) => invoke<string>('export_conversation', { id }),
   usage: (conversationId: string | null = null) => invoke<UsageSummary>('usage_summary', { conversationId }),
   documents: () => invoke<KnowledgeDocument[]>('list_documents'),
-  importDocuments: (kind: 'skill' | 'reference', folder: boolean) => invoke<{ imported: number; skipped: string[] }>('import_documents', { kind, folder }),
+  importDocuments: (kind: 'skill' | 'reference', folder: boolean) => invoke<{ imported: number; skipped: string[]; warnings?: { kind: string; field: string; source_path: string }[]; conflicts?: import("./library_editor").ImportConflict[] }>('import_documents', { kind, folder }),
   toggleDocument: (id: string, enabled: boolean) => invoke<void>('toggle_document', { id, enabled }),
   setDocumentAlways: (id: string, always: boolean) => invoke<void>('set_document_always', { id, always }),
   knowledgeUsage: (conversationId: string) => invoke<KnowledgeUsage[]>('knowledge_usage', { conversationId }),

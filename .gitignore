@@ -32,6 +32,9 @@ target/
 *.deb
 *.lnk
 *.obj
+!/release/Quaestor.exe
+!/release/Quaestor-windows-x64-portable.zip
+!/release/Quaestor_0.5.1_amd64.deb
 /SourceQuestor/src-tauri/gen/
 
 # Publikujemy wyłącznie skrypty testowe, bez toolchaina i cache

@@ -166,6 +166,10 @@ pub fn sync(db: &Connection) -> rusqlite::Result<()> {
         let owner = dirs.iter().filter(|dir| path.starts_with(&format!("{}/", dir.to_lowercase()))).max_by_key(|dir| dir.len()).cloned().unwrap_or_default();
         db.execute("UPDATE knowledge_documents SET skill_dir=?2,skill_name='',skill_description='',skill_flags=0 WHERE id=?1", params![doc_id, owner])?;
     }
+    let has_meta:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('knowledge_documents') WHERE name='library_meta_json')",[],|r|r.get(0))?;
+    if has_meta {
+        db.execute_batch("UPDATE knowledge_documents SET skill_description=json_extract(library_meta_json,'$.description') WHERE json_valid(library_meta_json) AND json_type(library_meta_json,'$.description')='text';")?;
+    }
     Ok(())
 }
 
@@ -622,7 +626,7 @@ mod tests {
             next = page["next_offset"].as_u64().map(|n| n as usize);
             assert_eq!(page["outcome"], if next.is_some() { "truncated" } else { "complete" });
             pages += 1;
-            assert!(pages < 20, "zapętlenie");
+            assert!(pages < 100, "zapętlenie");
         }
         assert_eq!(rebuilt, body, "kolejne strony odtwarzają skill w całości");
         assert!(pages >= 5, "{pages}");

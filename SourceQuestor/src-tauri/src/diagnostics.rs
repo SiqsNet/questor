@@ -20,7 +20,7 @@ pub enum Operation {
     #[serde(rename="search_library")]
     SearchLibrary { query:String, offset:u32 },
     #[serde(rename="read_reference")]
-    ReadReference { id:String, offset:u64 },
+    ReadReference { id:String, offset:u64, #[serde(default,skip_serializing_if="Option::is_none")] revision:Option<String> },
     #[serde(rename="read_result")]
     ReadResult { result_id:String, field:String, offset:u64, max_chars:u32 },
     #[serde(rename="read_app_logs")]
@@ -37,9 +37,9 @@ pub enum Operation {
     SpawnAnalysis { prompt:String },
     /// Skill z biblioteki użytkownika: treść i lista plików towarzyszących (tylko odczyt snapshotu w bazie).
     #[serde(rename="load_skill")]
-    LoadSkill { name:String },
+    LoadSkill { name:String, #[serde(default,skip_serializing_if="Option::is_none")] revision:Option<String> },
     #[serde(rename="read_skill_file")]
-    ReadSkillFile { name:String, path:String, #[serde(default)] offset:u64 },
+    ReadSkillFile { name:String, path:String, #[serde(default)] offset:u64, #[serde(default,skip_serializing_if="Option::is_none")] revision:Option<String> },
     /// Pamięć długoterminowa (`memory.rs`): wyszukiwanie i odczyt notatek, zapis (szkic w trybie autonomicznym) i usunięcie.
     #[serde(rename="memory_search")]
     MemorySearch { query:String },
@@ -104,9 +104,9 @@ pub fn operation_schema() -> Value {
         }),&["root","paths","start_line","max_lines"]),
         crate::core::tagged_schema("spawn_analysis",json!({"prompt":{"type":"string","description":"Samodzielne zadanie analityczne dla asynchronicznego podagenta. Bez PowerShell i innych działań lokalnych."}}),&["prompt"]),
         crate::core::tagged_schema("search_library",json!({"query":{"type":"string","description":"Wyszukaj potrzebny skill lub referencję po temacie/nazwie; * listuje katalog. Tylko metadane, 10 wpisów na stronę."},"offset":{"type":"integer"}}),&["query","offset"]),
-        crate::core::tagged_schema("read_reference",json!({"revision":{"type":"string","description":"Rewizja poprzedniej strony; zapobiega mieszaniu wersji."},"id":{"type":"string","description":"Id włączonej referencji z indeksu lub search_library."},"offset":{"type":"integer","description":"Przesunięcie w znakach, kolejne strony według next_offset. Nie wczytuj ponownie obecnej treści."}}),&["id","offset"]),
-        crate::core::tagged_schema("load_skill",json!({"revision":{"type":"string","description":"Rewizja poprzedniej strony; zapobiega mieszaniu wersji."},"name":{"type":"string","description":"Nazwa skilla z indeksu SKILLE lub search_library."}}),&["name"]),
-        crate::core::tagged_schema("read_skill_file",json!({"revision":{"type":"string","description":"Rewizja poprzedniej strony; zapobiega mieszaniu wersji."},"name":{"type":"string","description":"Nazwa skilla."},"path":{"type":"string","description":"Ścieżka pliku względna wobec katalogu skilla, z listy files w wyniku load_skill; SKILL.md to treść skilla."},"offset":{"type":"integer","description":"Przesunięcie w znakach: 0 = początek, kolejne strony długiej treści wskazuje next_offset."}}),&["name","path","offset"]),
+        crate::core::tagged_schema("read_reference",json!({"revision":{"anyOf":[{"type":"string"},{"type":"null"}],"description":"Rewizja poprzedniej strony; zapobiega mieszaniu wersji."},"id":{"type":"string","description":"Id włączonej referencji z indeksu lub search_library."},"offset":{"type":"integer","description":"Przesunięcie w znakach, kolejne strony według next_offset. Nie wczytuj ponownie obecnej treści."}}),&["id","offset"]),
+        crate::core::tagged_schema("load_skill",json!({"revision":{"anyOf":[{"type":"string"},{"type":"null"}],"description":"Rewizja poprzedniej strony; zapobiega mieszaniu wersji."},"name":{"type":"string","description":"Nazwa skilla z indeksu SKILLE lub search_library."}}),&["name"]),
+        crate::core::tagged_schema("read_skill_file",json!({"revision":{"anyOf":[{"type":"string"},{"type":"null"}],"description":"Rewizja poprzedniej strony; zapobiega mieszaniu wersji."},"name":{"type":"string","description":"Nazwa skilla."},"path":{"type":"string","description":"Ścieżka pliku względna wobec katalogu skilla, z listy files w wyniku load_skill; SKILL.md to treść skilla."},"offset":{"type":"integer","description":"Przesunięcie w znakach: 0 = początek, kolejne strony długiej treści wskazuje next_offset."}}),&["name","path","offset"]),
         crate::core::tagged_schema("memory_search",json!({"query":{"type":"string","description":"Czego szukasz w zapisanych wcześniej notatkach; puste = najnowsze."}}),&["query"]),
         crate::core::tagged_schema("memory_read",json!({"id":{"type":"string","description":"Identyfikator wpisu z indeksu pamięci albo wyniku memory_search (min. 6 znaków)."}}),&["id"]),
         crate::core::tagged_schema("memory_save",json!({
@@ -145,13 +145,13 @@ impl Operation {
                 Err(format!("Odczyt plików: podaj root, od 1 do {READ_MAX_FILES} ścieżek i max_lines od 1 do {READ_MAX_LINES}.")),
             Self::SpawnAnalysis{prompt} if prompt.trim().is_empty() || prompt.chars().count()>20000 =>Err("Podzadanie musi mieć od 1 do 20 000 znaków.".into()),
             Self::SearchLibrary{query,offset} if query.trim().is_empty() || query.len()>600 || *offset>100_000 => Err("Podaj zapytanie do biblioteki (do 600 bajtów) i offset 0–100000.".into()),
-            Self::ReadReference{id,offset} if id.is_empty() || id.len()>64 || *offset>50_000_000 => Err("Podaj id referencji i prawidłowe przesunięcie.".into()),
-            Self::LoadSkill{name} if name.trim().is_empty() || name.len()>80 => Err("Podaj nazwę skilla (do 80 znaków).".into()),
+            Self::ReadReference{id,offset,..} if id.is_empty() || id.len()>64 || *offset>50_000_000 => Err("Podaj id referencji i prawidłowe przesunięcie.".into()),
+            Self::LoadSkill{name,..} if name.trim().is_empty() || name.len()>80 => Err("Podaj nazwę skilla (do 80 znaków).".into()),
             Self::MemorySearch{query} if query.chars().count()>300 => Err("Zapytanie do pamięci może mieć najwyżej 300 znaków.".into()),
             Self::MemoryRead{id} | Self::MemoryForget{id} if id.trim().is_empty() || id.len()>64 => Err("Podaj identyfikator wpisu pamięci.".into()),
             Self::MemorySave{title,summary,content,..} if title.trim().is_empty() || title.chars().count()>crate::memory::TITLE_MAX || summary.chars().count()>crate::memory::SUMMARY_MAX
                 || content.trim().is_empty() || content.chars().count()>crate::memory::CONTENT_MAX => Err("Wpis pamięci: tytuł do 120, opis do 200, treść od 1 do 4000 znaków.".into()),
-            Self::ReadSkillFile{name,path,offset} if name.trim().is_empty() || name.len()>80 || path.trim().is_empty() || path.len()>512 || *offset>50_000_000 => Err("Podaj nazwę skilla i ścieżkę pliku (do 512 znaków).".into()),
+            Self::ReadSkillFile{name,path,offset,..} if name.trim().is_empty() || name.len()>80 || path.trim().is_empty() || path.len()>512 || *offset>50_000_000 => Err("Podaj nazwę skilla i ścieżkę pliku (do 512 znaków).".into()),
             Self::HttpRequest{..} => crate::http_tool::validate(&self.http_spec().expect("http_request")),
             _ => Ok(())
         }
@@ -167,9 +167,9 @@ impl Operation {
             Self::ReadFiles{paths,start_line,..} => format!("read_files {} od linii {}: {}",paths.len(),(*start_line).max(1),paths.iter().take(8).cloned().collect::<Vec<_>>().join(", ")),
             Self::SpawnAnalysis{..} => "spawn_analysis".into(),
             Self::SearchLibrary{query,offset} => format!("search_library {query} od {offset}"),
-            Self::ReadReference{id,offset} => format!("read_reference {id} od {offset}"),
-            Self::LoadSkill{name} => format!("load_skill {name}"),
-            Self::ReadSkillFile{name,path,offset} => format!("read_skill_file {name} {path} od {offset}"),
+            Self::ReadReference{id,offset,..} => format!("read_reference {id} od {offset}"),
+            Self::LoadSkill{name,..} => format!("load_skill {name}"),
+            Self::ReadSkillFile{name,path,offset,..} => format!("read_skill_file {name} {path} od {offset}"),
             Self::MemorySearch{query} => format!("memory_search {query}"),
             Self::MemoryRead{id} => format!("memory_read {id}"),
             Self::MemorySave{scope,title,..} => format!("memory_save {scope} {title}"),
@@ -195,7 +195,7 @@ pub async fn run(state:Arc<AppState>, script:String, cancel:Arc<AtomicBool>,conv
     let request:Value=serde_json::from_str(&script).map_err(|e|e.to_string())?;
     if crate::library::NAMES.contains(&request["kind"].as_str().unwrap_or("")) {
         let value=crate::library::from_json(&state,&conversation_id,"diagnostics",request)?;
-        return Ok(RunOutput{stdout:value.to_string(),stderr:String::new(),exit_code:Some(0),status:"success".into(),duration_ms:0});
+        return Ok(RunOutput{stdout:value.to_string(),stderr:String::new(),exit_code:Some(0),status:if value["outcome"]=="truncated" {"partial"}else{"success"}.into(),duration_ms:0});
     }
     let operation:Operation=serde_json::from_str(&script).map_err(|_|"Niepoprawna zapisana operacja diagnostyczna.".to_string())?;
     operation.validate()?;
@@ -224,9 +224,9 @@ pub async fn run(state:Arc<AppState>, script:String, cancel:Arc<AtomicBool>,conv
             Operation::ReadFiles{root,paths,start_line,max_lines} => read_files(Path::new(&root),&paths,start_line,max_lines,&cancel)?,
             Operation::SpawnAnalysis{..}=>unreachable!(),
             Operation::SearchLibrary{query,offset} => crate::knowledge::search_library(&state,&conversation_id,&query,offset)?,
-            Operation::ReadReference{id,offset} => crate::knowledge::read_reference(&state,&conversation_id,&id,offset)?,
-            Operation::LoadSkill{name} => crate::skills::load_skill(&state,&name,&conversation_id)?,
-            Operation::ReadSkillFile{name,path,offset} => crate::skills::read_skill_file(&state,&name,&path,offset as usize,&conversation_id)?,
+            Operation::ReadReference{id,offset,..} => crate::knowledge::read_reference(&state,&conversation_id,&id,offset)?,
+            Operation::LoadSkill{name,..} => crate::skills::load_skill(&state,&name,&conversation_id)?,
+            Operation::ReadSkillFile{name,path,offset,..} => crate::skills::read_skill_file(&state,&name,&path,offset as usize,&conversation_id)?,
             Operation::MemorySearch{query} => crate::memory::search(&state,&conversation_id,&query)?,
             Operation::MemoryRead{id} => crate::memory::read(&state,&conversation_id,&id)?,
             Operation::MemorySave{scope,category,title,summary,content} => crate::memory::save(&state,crate::memory::Origin::Model(&conversation_id),crate::memory::Input{scope,kind:category,title,summary,content,folder:String::new()})?,

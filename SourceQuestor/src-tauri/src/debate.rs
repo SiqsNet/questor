@@ -123,6 +123,22 @@ impl Speaker {
     pub fn model(&self) -> Option<&str> { match self { Self::Provider(_, m) => m.as_deref(), _ => None } }
     /// Tekst odpowiedzi i koszt (jeśli dostawca go podaje).
     pub async fn ask(&self, state: &Arc<AppState>, conv: &str, purpose: &str, cancel: Arc<AtomicBool>, system: &str, prompt: &str) -> Result<(String, Option<f64>), String> {
+        if matches!(self,Self::Provider(..)) || !purpose.contains("debate") {return self.ask_once(state,conv,purpose,cancel,system,prompt).await;}
+        let system=format!("{system}\n{}",crate::library::COMPAT_NOTE);
+        let mut session=crate::library::ReadSession::start(&state,conv)?;let mut cost=Some(0.0);
+        let _=state.log("info","knowledge","library_transport","compatibility",Some(conv),json!({"provider":self.kind().key(),"purpose":purpose}),"Biblioteka: jawny tryb zgodności tekstowej");
+        let deadline=tokio::time::Instant::now()+crate::reliability::remaining(crate::reliability::turn_timeout(state));
+        loop {
+            session.check(state,conv)?;
+            if cancel.load(std::sync::atomic::Ordering::SeqCst) {return Err("Anulowano odczyt biblioteki".into());}
+            let prompt=format!("{prompt}\n{}",session.transcript);
+            if tokio::time::Instant::now()>=deadline {return Err("[TASK_TIMEOUT] Wyczerpano wspólny czas odpowiedzi uczestnika debaty".into());}
+            let (text,next)=crate::reliability::TURN_DEADLINE.scope(deadline,self.ask_once(state,conv,purpose,cancel.clone(),&system,&prompt)).await?;
+            cost=cost.zip(next).map(|(a,b)|a+b);
+            if let Some(text)=session.consume(state,conv,self.kind().key(),&text)? {return Ok((text,cost));}
+        }
+    }
+    async fn ask_once(&self, state: &Arc<AppState>, conv: &str, purpose: &str, cancel: Arc<AtomicBool>, system: &str, prompt: &str) -> Result<(String, Option<f64>), String> {
         match self {
             Self::Provider(provider, model) => {
                 let raised = openrouter::ask_text_as(state,conv,*provider,cancel.clone(),openrouter::TextRequest{model:model.as_deref(),purpose,max_output:Some(MAX_OUTPUT),system,prompt}).await;
@@ -200,7 +216,7 @@ pub fn material(state: &AppState, conv: &str, source_message_id: &str) -> Result
     let final_answer = rows.last().map(|r| r.content.as_str()).unwrap_or("");
     out.push_str(&format!("\n## Odpowiedź końcowa wykonawcy\n{}\n\n## Sesja terminala\n{}\n", cut(final_answer, 4000), session_note(state, conv).1));
     // Skille i referencje użytkownika pasujące do zadania: metodyka i dane dla uczestników, moderatora i autora wyniku.
-    let knowledge = crate::knowledge::for_turn(state, conv, &task, "debate")?;
+    let knowledge = crate::knowledge::for_turn_tools(state, conv, &task, "debate",true)?;
     if !knowledge.is_empty() { out.push_str(&format!("\n## Materiały użytkownika (skille i referencje)\n{knowledge}\n")); }
     Ok(out)
 }
@@ -679,11 +695,14 @@ fn changed(state: &AppState, debate: &str) {
 }
 
 async fn run(state: Arc<AppState>, debate: String, settings: Settings, cancel: Arc<AtomicBool>) {
+    let manifest=match crate::library::manifest(&state) {Ok(v)=>v,Err(e)=>{abort(&state,&debate,&e);return;}};
+    crate::library::MANIFEST.scope(manifest,async {
     let end = match rounds(&state, &debate, &settings, &cancel).await { Ok(end) => end, Err(e) => End::Error(e) };
     if let Err(error) = finish(&state, &debate, end, &settings, &cancel).await {
         let _ = state.log("error", "debate", "finish", "error", None, json!({"debate_id": debate, "error": error}), "Nie udało się zapisać wyniku debaty");
         abort(&state, &debate, &error);
     }
+    }).await;
 }
 
 async fn rounds(state: &Arc<AppState>, debate: &str, settings: &Settings, cancel: &Arc<AtomicBool>) -> Result<End, String> {

@@ -89,7 +89,7 @@ fn material_includes_matching_knowledge() {
     state.append(&conv, "user", "Uruchom usługę systemd x", "success").unwrap();
     let last = state.append(&conv, "assistant", "Gotowe", "success").unwrap();
     let text = material(&state, &conv, &last).unwrap();
-    assert!(text.contains("KNOWLEDGE_SENTINEL"), "{text}");
+    assert!(!text.contains("KNOWLEDGE_SENTINEL") && text.contains("Usługi systemd"), "{text}");
     assert_eq!(crate::knowledge::usage(&state, &conv).unwrap()[0]["path"], "debate");
 }
 

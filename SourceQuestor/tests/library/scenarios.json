@@ -1,0 +1,84 @@
+[
+  {
+    "id": "global",
+    "enabled": true,
+    "scope": "global",
+    "expected": true
+  },
+  {
+    "id": "project",
+    "enabled": true,
+    "scope": "project",
+    "expected": true
+  },
+  {
+    "id": "pinned_index",
+    "enabled": true,
+    "scope": "global",
+    "index": true,
+    "expected": true
+  },
+  {
+    "id": "explicit_only",
+    "enabled": true,
+    "scope": "global",
+    "no_model": true,
+    "explicit": true,
+    "expected": true
+  },
+  {
+    "id": "companion",
+    "enabled": true,
+    "scope": "global",
+    "companion": true,
+    "expected": true
+  },
+  {
+    "id": "unicode_paging",
+    "enabled": true,
+    "scope": "global",
+    "unicode": true,
+    "expected": true
+  },
+  {
+    "id": "foreign",
+    "enabled": true,
+    "scope": "foreign",
+    "expected": false
+  },
+  {
+    "id": "disabled",
+    "enabled": false,
+    "scope": "global",
+    "expected": false
+  },
+  {
+    "id": "no_model",
+    "enabled": true,
+    "scope": "global",
+    "no_model": true,
+    "expected": false
+  },
+  {
+    "id": "no_user",
+    "enabled": true,
+    "scope": "global",
+    "no_user": true,
+    "explicit": true,
+    "expected": false
+  },
+  {
+    "id": "traversal",
+    "enabled": true,
+    "scope": "global",
+    "path": "../private.txt",
+    "expected": false
+  },
+  {
+    "id": "wrong_revision",
+    "enabled": true,
+    "scope": "global",
+    "revision": "wrong",
+    "expected": false
+  }
+]

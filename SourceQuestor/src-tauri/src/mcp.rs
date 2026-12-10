@@ -516,7 +516,7 @@ mod tests {
         assert_eq!(call["error"]["code"], -32602);
         let only = dispatch(&db, json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}), Some("task")).await.unwrap();
         let names: Vec<_> = only["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].clone()).collect();
-        assert_eq!(names, vec![json!("permission_prompt"), json!("ssh_status"), json!("ssh_run"), json!("terminal_status"), json!("terminal_run"), json!("terminal_screen")]);
+        assert_eq!(names, vec![json!("permission_prompt"), json!("ssh_status"), json!("ssh_run"), json!("terminal_status"), json!("terminal_run"), json!("terminal_screen"),json!("search_library"),json!("load_skill"),json!("read_skill_file"),json!("read_reference")]);
         // Zwykły adapter (zewnętrzni klienci) nie widzi narzędzi SSH zadania.
         assert!(!list["result"]["tools"].as_array().unwrap().iter().any(|t| t["name"] == "ssh_run"));
         let blocked = dispatch(&db, json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"ssh_run","arguments":{"command":"id"}}}), None).await.unwrap();

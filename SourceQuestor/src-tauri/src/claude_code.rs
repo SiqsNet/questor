@@ -404,8 +404,9 @@ pub async fn ask_plain(state: Arc<AppState>, conv: &str, purpose: &str, system: 
     let exe = std::env::current_exe().map_err(|e| format!("Nie można ustalić ścieżki aplikacji: {e}"))?;
     let task_id = crate::store::id();
     let request_id = crate::store::id();
+    let timeout = crate::reliability::remaining(Duration::from_secs(config.timeout_minutes.clamp(1, 10) * 60));
+    if timeout.is_zero() {return Err("[TASK_TIMEOUT] Wyczerpano wspólny czas odpowiedzi uczestnika debaty".into());}
     crate::usage::start(&state, &request_id, Some(conv), purpose)?;
-    let timeout = Duration::from_secs(config.timeout_minutes.clamp(1, 10) * 60);
     let launch = Launch { task_id, cwd, content: json!(format!("{system}\n\n{prompt}")), resume: None, exe, config, timeout, plain: true };
     match run(state.clone(), launch, cancel.clone(), Box::new(|_| Ok(()))).await {
         Ok(outcome) => {
@@ -926,6 +927,34 @@ pub(crate) mod tests {
         let conv = state.create_with_provider("claude_code").unwrap()["id"].as_str().unwrap().to_string();
         let error = chat_turn(Arc::new(state), &conv, "t", "x", &[], Arc::new(AtomicBool::new(false))).await.unwrap_err();
         assert!(error.contains("Włącz integrację"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn library_mcp_uses_task_scope_limits_reads_and_revokes_finished_tasks() {
+        let (_dir,state)=state();let (conv,task)=active_task(&state);let state=Arc::new(state);
+        state.with_db(|db|db.execute("INSERT INTO knowledge_documents(id,title,kind,source_path,content,enabled,updated_at) VALUES('ref','Reference','reference','C:/reference.md','MCP_BODY',1,'x')",[])).unwrap();
+        let first=crate::library_mcp::call(state.clone(),&task,"read_reference",json!({"id":"ref"})).unwrap();
+        let first:Value=serde_json::from_str(first["content"][0]["text"].as_str().unwrap()).unwrap();assert_eq!(first["content"],"MCP_BODY");assert!(first["revision"].as_str().is_some());
+        for _ in 1..8 {crate::library_mcp::call(state.clone(),&task,"search_library",json!({"query":"*"})).unwrap();}
+        assert!(crate::library_mcp::call(state.clone(),&task,"search_library",json!({"query":"*"})).unwrap_err().contains("LIBRARY_READ_LIMIT"));
+        assert_eq!(state.with_read(|db|db.query_row("SELECT count(*) FROM tool_runs",[],|r|r.get::<_,i64>(0))).unwrap(),0);
+        state.with_db(|db|db.execute("UPDATE runtime_tasks SET status='completed' WHERE id=?1",[&task])).unwrap();
+        assert!(crate::library_mcp::call(state,&task,"read_reference",json!({"id":"ref"})).is_err());let _=conv;
+    }
+
+    #[tokio::test]
+    async fn expired_debate_deadline_does_not_launch_or_leave_running_usage() {
+        let (_dir,state)=state();save_config(&state,Config{enabled:true,..Config::default()}).unwrap();let state=Arc::new(state);let conv=state.create().unwrap()["id"].as_str().unwrap().to_string();
+        let deadline=tokio::time::Instant::now();let result=crate::reliability::TURN_DEADLINE.scope(deadline,ask_plain(state.clone(),&conv,"claude_code_debate_A","SYSTEM","PROMPT",Arc::new(AtomicBool::new(false)))).await;
+        assert!(result.unwrap_err().contains("TASK_TIMEOUT"));assert_eq!(state.claude_code.active_count(),0);
+        assert_eq!(state.with_read(|db|db.query_row("SELECT count(*) FROM api_usage WHERE finished_at IS NULL",[],|r|r.get::<_,i64>(0))).unwrap(),0);
+    }
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn debate_deadline_uses_process_cleanup_and_closes_usage() {
+        let (dir,state)=state();let bin=fake_claude(dir.path(),"read line\nsleep 30");save_config(&state,Config{enabled:true,binary:bin.to_string_lossy().into(),..Config::default()}).unwrap();let state=Arc::new(state);let conv=state.create().unwrap()["id"].as_str().unwrap().to_string();
+        let deadline=tokio::time::Instant::now()+Duration::from_millis(650);let started=std::time::Instant::now();let result=crate::reliability::TURN_DEADLINE.scope(deadline,ask_plain(state.clone(),&conv,"claude_code_debate_A","SYSTEM","PROMPT",Arc::new(AtomicBool::new(false)))).await;
+        assert!(result.is_err());assert!(started.elapsed()<Duration::from_secs(5));assert_eq!(state.claude_code.active_count(),0);assert_eq!(state.with_read(|db|db.query_row("SELECT count(*) FROM api_usage WHERE finished_at IS NULL",[],|r|r.get::<_,i64>(0))).unwrap(),0);
     }
 
 }

@@ -2,15 +2,13 @@
 
 ## Materiały są dostępne, a nie automatycznie wczytane
 
-W turze z narzędziami biblioteki Quaestora (AI Proxy, OpenAI lub OpenRouter w Pracy lokalnej) model otrzymuje mały indeks pasujących skilli i referencji. Indeks zawiera nazwy, identyfikatory i krótkie opisy skilli; nie zawiera treści dokumentów. W oknie **Materiały** taki wpis jest oznaczony **Tylko indeks; treść niewczytana**. „Zawsze” przypina wpis indeksu, zamiast wstrzykiwać całą treść skilla. Włączenie materiału, zakres projektu oraz limity nadal obowiązują; przypięcie nie gwarantuje miejsca w kontekście.
+AI Proxy, OpenAI, OpenRouter, Claude Code i Codex otrzymują indeks biblioteki, bez automatycznego wklejania całych dokumentów. **Przypnij do indeksu** daje pierwszeństwo, ale zachowuje zakres folderu, włączenie, flagi i limity. **Wczytaj do tej tury** oraz `/nazwa argumenty` są jawnym żądaniem ograniczonego odczytu tego samego snapshotu dla każdego wykonawcy.
 
-Możesz napisać „Wczytaj skill review” albo wskazać nazwę referencji. Model może też sam wybrać materiał potrzebny do zadania: wyszukuje metadane przez `search_library`, wczytuje skill przez `load_skill`, referencję przez `read_reference`. Katalog jest stronicowany po 10 pozycji, referencje po 4000 znaków. Wyłączenie materiału i zakres projektu obowiązują również przy odczycie. Pliki towarzyszące skilla czytane są przez `read_skill_file`.
+Model wyszukuje metadane przez `search_library` (10 wpisów), wczytuje skill przez `load_skill`, referencję przez `read_reference`, plik pomocniczy przez `read_skill_file`. Odczyt zwraca rewizję i `next_offset`; kolejne strony muszą należeć do tej samej wersji. Wyłączenie lub zmiana zakresu blokuje przyszłe odczyty. Danych wcześniej przekazanych modelowi nie można cofnąć.
 
-Nie należy ponownie wczytywać treści, która nadal jest w kontekście. Po jej kompresji można doczytać potrzebny fragment. Odczyt snapshotu biblioteki nie wykonuje poleceń ani nie zatwierdza zmian.
+Zwykły czat ma tylko narzędzia biblioteki, bez dodatkowych praw do terminala. W debacie uczestnicy dostają wspólny manifest biblioteki; zmiana materiałów przerywa odczyt komunikatem `revision_changed`, zamiast mieszać wersje. Claude Code i Codex korzystają z MCP zadania. Ich własne skille pozostają odrębne. Dla endpointów bez obsługi funkcji dostępny jest jawnie oznaczony tryb zgodności tekstowej. Wartość starego `always` zostaje zachowana jako przypięcie, nie pełny odczyt.
 
-W zwykłym czacie bez narzędzi pozostaje ograniczony wybór pasujących fragmentów, ponieważ model nie ma tam narzędzia do ich późniejszego wczytania. Także ten wybór podlega limitowi biblioteki i pierwszeństwu bieżącej tury.
-
-Obecna integracja Claude Code i Codex także korzysta z dołączania dobranych fragmentów jako tekstu: jej most MCP zadania nie udostępnia jeszcze narzędzi biblioteki. Tak samo fragmenty dobierane są dla debaty. W tych ścieżkach „Zawsze” daje pierwszeństwo przy wyborze materiału, ale nie oznacza wstrzyknięcia całej treści. Lokalny plan ujednolicenia (poza tym repozytorium) opisuje przyszły wspólny kontrakt; nie jest opisem wdrożonej funkcji.
+Okno **Materiały → Szczegóły dostarczenia** pokazuje indeks/fragment/pełny odczyt/pominięcie, rewizję, zakres strony, przyczynę, dostawcę, zadanie i turę oraz szacunek tokenów. Stare zapisy są oznaczone jako niepełna diagnostyka. Rejestr odczytu potwierdza dostarczenie danych; nie dowodzi, że model zastosował instrukcję lub zweryfikował wniosek w praktyce.
 
 Krótkie „ponów operację”, „kontynuuj” i podobne polecenia dziedziczą temat wcześniejszej merytorycznej wiadomości użytkownika. Ogólne czasowniki nie służą jako samodzielne słowa kluczowe do dobierania dokumentów. Indeks preferuje materiały przypięte i materiały bieżącego projektu. W trybie narzędziowym dopasowanie nie przeszukuje pełnych dokumentów: opiera się na tytule i metadanych skilla.
 
@@ -18,7 +16,7 @@ Krótkie „ponów operację”, „kontynuuj” i podobne polecenia dziedziczą
 
 **Ustawienia → Tryb autonomiczny → Kompresja kontekstu** zawierają:
 
-- **Limit indeksu i materiałów:** domyślnie 4096 szacowanych tokenów, zakres 0–16384.
+- **Limit indeksu i materiałów:** domyślnie 4096 szacowanych tokenów, zakres 0–16384. W pracy na żądanie połowa stanowi rezerwę indeksu, druga połowa obejmuje łączną treść i narzut wyników w odpowiedzi. Jawny wybór materiału wykorzystuje tę samą rezerwę odczytu.
 - **Maksymalny udział biblioteki:** domyślnie 20% wejścia po odjęciu rezerw odpowiedzi i systemu, zakres 0–50%.
 - **Budżet po wczytaniu materiału:** domyślnie 49152 tokeny; 0 wyłącza zwiększenie, pozostały zakres 16384–65536. Działa tylko po zakończonym jawnym `load_skill`, `read_skill_file` lub `read_reference` w bieżącej turze. Sam indeks i wyszukiwanie nie zwiększają limitu.
 

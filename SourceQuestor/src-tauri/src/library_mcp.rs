@@ -12,6 +12,7 @@ pub fn definitions()->Vec<Value> {
     ].into_iter().map(|(name,properties,required)|json!({"name":name,"description":format!("Biblioteka Quaestora — {name}. Odczyt snapshotu, bez wykonywania poleceń. Przy doczytywaniu podaj revision i next_offset poprzedniej strony."),"inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":false}})).collect()
 }
 pub fn call(state:Arc<AppState>,task:&str,name:&str,mut args:Value)->Result<Value,String> {
+    if !crate::agent_runtime::active(&state,task) {return Err("Wywołanie biblioteki nie pochodzi z aktywnego zadania CLI aplikacji".into());}
     if !crate::library::NAMES.contains(&name) {return Err("Nieznane narzędzie biblioteki".into());}
     let access=LibraryAccess::task(&state,task,if state.codex.active(task){"codex"}else{"claude_code"})?;
     let fields=args.as_object_mut().ok_or("Argumenty biblioteki muszą być obiektem")?;

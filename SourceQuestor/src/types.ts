@@ -188,7 +188,11 @@ export interface UsageSummary {
   estimated_cost_usd?: number;
   reported_cost_usd?: number;
 }
+export interface LibraryMeta { schema_version?: number; description?: string; tags?: string[]; source_url?: string; product_version?: string; reviewed_at?: string; local_edits?: boolean; import_revision?: string }
 export interface KnowledgeDocument {
+  library_meta?: LibraryMeta;
+  warnings?: { kind: string; field: string }[];
+  revision?: string;
   /** Wnioski z debaty: 'unconfirmed' | 'confirmed'; puste dla zwykłych materiałów. */
   status?: string;
   /** Folder roboczy, w którym wniosek trafia do kontekstu (puste = wszędzie). */
@@ -216,7 +220,7 @@ export interface KnowledgeDocument {
 }
 /** Użycie materiałów w jednej turze (okno „Materiały”). */
 export interface KnowledgeUsage { id: string; path: string; query: string; chars: number; truncated: boolean; created_at: string;
-  sources: { id: string; title: string; kind: 'skill' | 'reference'; chars: number; score: number; always: boolean; cut: boolean; index_only?: boolean }[] }
+  sources: { id: string; title: string; kind: 'skill' | 'reference'; chars: number; score: number; always: boolean; cut: boolean; index_only?: boolean; revision?: string; fragment?: string; file?: string; provider?: string; task_id?: string; turn_id?: string; offset?: number; next_offset?: number; outcome?: string; delivery?: string; reason?: string; estimated_tokens?: number }[] }
 export interface ContextPreview {
   text: string;
   sources: { id: string; title: string; kind: string; chars: number; updated_at: string }[];

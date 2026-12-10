@@ -9,7 +9,7 @@ import { currentLocale } from './i18n';
 import { tr } from './i18n';
 
 const paths: Record<string, string> = {
-  ai_proxy: 'AI Proxy', get team() { return tr('knowledge_usage.analiza_zespolowa'); }, claude_code: 'Claude Code', get debate() { return tr('knowledge_usage.debata'); },
+  ai_proxy: 'AI Proxy', ai_proxy_chat: 'AI Proxy', codex: 'Codex', get team() { return tr('knowledge_usage.analiza_zespolowa'); }, claude_code: 'Claude Code', get debate() { return tr('knowledge_usage.debata'); },
   get openai_chat() { return tr('knowledge_usage.openai_czat'); }, get openai_agent() { return tr('knowledge_usage.openai_agent'); }, get openrouter_chat() { return tr('knowledge_usage.openrouter_czat'); }, get openrouter_agent() { return tr('knowledge_usage.openrouter_agent'); },
 };
 const time = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? value : date.toLocaleString(currentLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
@@ -51,8 +51,8 @@ export function KnowledgeUsagePanel({ conversationId, close, openLibrary }: { co
             <p className="knowledge-usage-query"><span className="muted">{tr('knowledge_usage.wiadomosc')}</span> {row.query}</p>
             <ul className="knowledge-usage-sources">{row.sources.map(source => <li key={source.id}>
               <span className={`document-kind ${source.kind}`}>{source.kind === 'skill' ? <BookOpen size={15}/> : <FileText size={15}/>}</span>
-              <div><strong>{source.title}</strong><small>{source.kind === 'skill' ? tr('knowledge_usage.skill') : tr('knowledge_usage.referencja')}{source.index_only ? ' · ' + tr('context.index_only') : ''} · {source.always ? <><Pin size={11}/> zawsze</> : tr('knowledge_usage.trafien', { score: source.score })} · {source.chars.toLocaleString(currentLocale())} {tr('knowledge_usage.znakow')}{source.cut ? tr('knowledge_usage.fragmenty') : ''}</small></div>
-              <button type="button" className="icon-button" aria-label={tr('knowledge_usage.podglad', { title: source.title })} onClick={() => { void api.document(source.id).then(setPreview).catch(() => {}); }}><Eye size={15}/></button>
+              <div><strong>{source.title}</strong><small>{source.kind === 'skill' ? tr('knowledge_usage.skill') : tr('knowledge_usage.referencja')}{source.index_only ? ' · ' + tr('context.index_only') : ''} · {source.always ? <><Pin size={11}/> zawsze</> : tr('knowledge_usage.trafien', { score: source.score ?? 0 })} · {(source.chars ?? 0).toLocaleString(currentLocale())} {tr('knowledge_usage.znakow')}{source.cut ? tr('knowledge_usage.fragmenty') : ''}</small>{source.revision || source.delivery ? <details><summary>{tr('library.read_details')}</summary><pre>{JSON.stringify({ delivery: source.delivery, outcome: source.outcome, revision: source.revision, offset: source.offset, next_offset: source.next_offset, reason: source.reason, provider: source.provider, task_id: source.task_id, turn_id: source.turn_id, estimated_tokens: source.estimated_tokens }, null, 2)}</pre></details> : <small>{tr('library.legacy_record')}</small>}</div>
+              <button type="button" className="icon-button" aria-label={tr('knowledge_usage.podglad', { title: source.title })} onClick={() => { if (source.fragment !== undefined) setPreview({ id: source.id, title: source.title, kind: source.kind, source_path: source.file ?? '', content: source.fragment, revision: source.revision, chars: source.chars, enabled: true, updated_at: row.created_at }); else void api.document(source.id).then(doc => setPreview({ ...doc, content: '[' + tr('library.current_preview') + ']\n' + (doc.content ?? '') })).catch(() => {}); }}><Eye size={15}/></button>
             </li>)}</ul>
           </>}</div>
         </div>}

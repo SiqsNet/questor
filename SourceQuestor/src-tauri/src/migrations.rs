@@ -14,7 +14,7 @@
 //! rób wzorcem rename-copy-drop (jak `install_provider_schema`).
 use rusqlite::Connection;
 
-pub const CURRENT: i64 = 25;
+pub const CURRENT: i64 = 26;
 
 pub struct Migration {
     pub version: i64,
@@ -54,6 +54,7 @@ pub fn list() -> Vec<Migration> {
         Migration { version: 23, name: "openai-pricing", apply: crate::pricing::install },
         Migration { version: 24, name: "luna-pricing", apply: crate::pricing::install_luna },
         Migration { version: 25, name: "task-objectives", apply: crate::task_contract::install },
+        Migration { version: 26, name: "library-metadata", apply: crate::library_metadata::install },
     ]
 }
 

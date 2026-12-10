@@ -1281,3 +1281,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .update-progress progress { width: 100%; accent-color: var(--accent); }
 .update-actions { margin-top: 24px; flex-wrap: wrap; gap: 12px; }
 .update-endpoint { display: block; margin-top: 20px; overflow-wrap: anywhere; }
+
+.library-editor { width: min(900px, 95vw); max-height: 90vh; overflow: auto; }
+.library-editor textarea { width: 100%; font-family: monospace; }
+.library-editor pre { white-space: pre-wrap; max-height: 240px; overflow: auto; }

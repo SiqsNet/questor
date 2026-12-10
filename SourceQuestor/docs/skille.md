@@ -1,6 +1,6 @@
 # Skille
 
-Skill to metodyka pracy zapisana w folderze z plikiem `SKILL.md`. Model nie dostaje wszystkich skilli naraz: widzi tylko ich nazwy i opisy, a pełną treść wczytuje wtedy, gdy zadanie pasuje do opisu. Tak działają skille w Claude Code i Hermesie.
+Skill to metodyka pracy zapisana w folderze z plikiem `SKILL.md`. Model nie dostaje wszystkich skilli naraz: widzi tylko ich nazwy i opisy, a pełną treść wczytuje wtedy, gdy zadanie pasuje do opisu.
 
 ## Format
 
@@ -28,24 +28,31 @@ W widoku **Skille i referencje** wybierz **Folder skilla** (cały folder z `SKIL
 
 Wiersz skilla pokazuje polecenie `/nazwa`, opis i liczbę plików towarzyszących.
 
-## Jak model używa skilli
+## Wspólna biblioteka Quaestora
 
-- W turze z **narzędziami biblioteki Quaestora** (Praca lokalna przez AI Proxy, OpenAI lub OpenRouter) prompt zawiera indeks skilli i referencji, bez ich pełnej treści. Model wczytuje skill przez `load_skill`, a pliki towarzyszące przez `read_skill_file`; może również użyć `search_library` i `read_reference`. Odczyt snapshotu nie wymaga zgody na wykonanie polecenia. Wczytanie widać w oknie **Materiały**.
-- W zwykłym **czacie bez narzędzi biblioteki** oraz w debacie aplikacja dołącza dobrane fragmenty treści, z ograniczeniem budżetu. Nie gwarantuje to wczytania całego skilla.
-- **Claude Code i Codex:** obecna integracja również przekazuje dobrane fragmenty jako tekst. Sam dostęp tych agentów do własnych narzędzi nie oznacza dostępu do `load_skill` Quaestora; most MCP zadania udostępnia obecnie narzędzia terminala. Ich własne skille są odrębnym mechanizmem.
-- Opcja **Zawsze dołączaj** w turze z narzędziami biblioteki przypina **wpis indeksu**, nie pełną treść skilla. W ścieżce bez tych narzędzi daje materiałowi pierwszeństwo przy doborze fragmentów. W obu przypadkach obowiązują: włączenie materiału, zakres projektu i limit kontekstu. Przy braku miejsca aplikacja może pominąć materiał; „zawsze” nie znosi limitu.
+AI Proxy, OpenAI, OpenRouter, Claude Code i Codex korzystają z jednego serwisu snapshotów. W zwykłym czacie i pracy narzędziowej otrzymują indeks; potrzebną treść doczytują przez cztery operacje: `search_library`, `load_skill`, `read_skill_file`, `read_reference`. HTTP korzysta z diagnostyki lub natywnych funkcji dostawcy, CLI z mostu MCP aktywnego zadania. Odczyt nie nadaje uprawnień do terminala. Natywne skille CLI pozostają osobnym mechanizmem.
 
-Szczegóły bieżących limitów i oznaczenia „Tylko indeks; treść niewczytana”: [Biblioteka i kontekst](biblioteka-kontekst.md). Ujednolicenie dostępu dla wszystkich wykonawców jest opisane w lokalnym planie rozbudowy (poza tym repozytorium); plan nie oznacza, że te zmiany są już wdrożone.
+**Przypnij do indeksu** daje pierwszeństwo, także bez trafienia tematu. Nie wczytuje treści i nie omija wyłączenia, zakresu folderu, flag ani budżetu. Dawne ustawienie `always` zachowuje wartość. Okno **Materiały** rozróżnia indeks, dostarczoną stronę i pominięcie przez budżet.
 
-## Długie skille
+## Długie materiały i rewizje
 
-Wynik odczytu skilla trafia do modelu przycięty do około 28 000 znaków, więc długą treść Quaestor podaje stronami. Pierwsza strona (`load_skill`) zawiera też listę plików towarzyszących. Gdy skill jest dłuższy, wynik ma `outcome=truncated`, `total_chars`, `next_offset` i gotową wskazówkę, jak czytać dalej: `read_skill_file` z `path="SKILL.md"` (albo plikiem towarzyszącym) i `offset` równym `next_offset`, aż `next_offset` będzie puste. Złożone strony odtwarzają treść bez luk. Strona kończy się na końcu linii, jeśli to możliwe. Limit rozmiaru pliku przy imporcie to nadal 512 KB.
+Każdy odczyt zawiera SHA-256 rewizji snapshotu wraz z metadanymi i dostępnymi plikami pomocniczymi. Pierwsza strona skilla zawiera listę plików. Kolejne strony odczytuje się przez `read_skill_file(name,path,offset,revision)`, gdzie `offset` to poprzedni `next_offset`. Offset liczy znaki Unicode, a wielkość strony uwzględnia bajty UTF-8 i narzut JSON. Limit strony zależy od limitu tokenów biblioteki; maksymalny wynik skilla ma około 26 000 bajtów, treść referencji do 4000 bajtów. `outcome=truncated` oznacza fragment, nie pełny dokument. Zmieniona rewizja daje `revision_changed`. Import nadal przyjmuje pliki do 512 KB.
 
-Przy poleceniu `/nazwa` do rozmowy trafia do 60 000 znaków skilla. Dłuższą treść kończy nota z przesunięciem; resztę może doczytać agent w pracy lokalnej.
+Zwykły czat i pojedyncza odpowiedź uczestnika debaty mają najwyżej osiem odczytów, wspólny budżet czasu i kosztu. Most CLI ogranicza odczyty do ośmiu na turę zadania. Dla modelu bez obsługi funkcji aplikacja jawnie oznacza tryb zgodności tekstowej. Nie jest to gwarancja obsługi narzędzi po stronie dostawcy.
 
-## Polecenie `/nazwa`
+## Jawny wybór
 
-Wpisz `/` w polu wiadomości, a Quaestor podpowie skille. `/przeglad-kodu src/main.rs` wczytuje skill do rozmowy i przekazuje mu argumenty (`$ARGUMENTS` w treści skilla jest zastępowane, a bez tego znacznika argumenty trafiają na końcu). Nieznana nazwa to zwykła wiadomość. Dla Claude Code i Codexa polecenie nie działa, bo mają własne skille.
+`/przeglad-kodu src/main.rs` rozwiązuje skill w bibliotece Quaestora przed wywołaniem dowolnego wykonawcy. `$ARGUMENTS` jest zastępowane argumentami; bez znacznika argumenty są dopisane na końcu. Wiadomość użytkownika pozostaje zachowana. Nieznana nazwa pozostaje zwykłym tekstem; znany, ale wyłączony lub niedostępny w folderze skill zwraca błąd.
+
+**Wczytaj do tej tury** wstawia do szkicu `/library <id>` i zachowuje wpisane zadanie. Materiał jest odczytywany przy wysłaniu wiadomości, w zakresie wybranej rozmowy. Odczyt jest ograniczony budżetem i raportowany. Skill z `disable-model-invocation` można wybrać jawnie; zgoda na jego dalszy odczyt wygasa wraz z następną wiadomością użytkownika. `user-invocable: false` blokuje jawne wywołanie.
+
+## Edycja i reimport
+
+**Edytuj materiał** otwiera lokalną treść (w tym frontmatter skilla), opis zastosowania, tagi, URL źródła, wersję produktu, datę przeglądu i zakres folderu. Pusty zakres oznacza materiał globalny. Edytor zapisuje tylko snapshot, nie źródłowy plik. Kontrola rewizji chroni przed zapisaniem nieaktualnego edytora. Dobry skill określa zastosowanie i wykluczenia, wymagane dane, kroki, wynik, weryfikację i warunki przerwania.
+
+Ponowny import zachowuje id, aktywność, przypięcie i zakres. Gdy treść została lokalnie poprawiona, konflikt pokazuje obecną i importowaną wersję. Można zachować obecną albo zapisać wyedytowany wynik porównania. Nic nie jest wykonywane podczas importu lub edycji.
+
+Szczegóły: [Biblioteka i kontekst](biblioteka-kontekst.md).
 
 ## Bezpieczeństwo
 

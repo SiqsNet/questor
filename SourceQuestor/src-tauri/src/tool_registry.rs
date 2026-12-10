@@ -45,8 +45,8 @@ impl ToolRegistry {
     }
     #[cfg(test)]
     pub fn catalog(&self)->Value {json!(self.entries.iter().map(|entry|json!({"name":entry.name,"kind":entry.kind,"description":entry.description,"parameters":entry.parameters})).collect::<Vec<_>>())}
-    pub fn openai_definitions(&self)->Value {json!(self.entries.iter().map(|entry|json!({"type":"function","name":entry.name,"description":entry.description,"parameters":entry.parameters,"strict":true})).collect::<Vec<_>>())}
-    pub fn openrouter_definitions(&self)->Value {json!(self.entries.iter().map(|entry|json!({"type":"function","function":{"name":entry.name,"description":entry.description,"parameters":entry.parameters,"strict":true}})).collect::<Vec<_>>())}
+    pub fn openai_definitions(&self)->Value {json!(self.entries.iter().map(|entry|json!({"type":"function","name":entry.name,"description":entry.description,"parameters":strict_schema(entry.parameters.clone()),"strict":true})).collect::<Vec<_>>())}
+    pub fn openrouter_definitions(&self)->Value {json!(self.entries.iter().map(|entry|json!({"type":"function","function":{"name":entry.name,"description":entry.description,"parameters":strict_schema(entry.parameters.clone()),"strict":true}})).collect::<Vec<_>>())}
     pub fn normalize_call(&self,name:&str,arguments:&str)->Result<Value,Value> {
         let entry=self.entries.iter().find(|entry|entry.name==name).ok_or_else(||json!({"reason":"unknown_tool"}))?;
         if arguments.len()>800_000 {return Err(json!({"reason":"tool_arguments_too_large"}));}
@@ -58,6 +58,17 @@ impl ToolRegistry {
 }
 
 // Current proposal schemas use only this deliberately small JSON Schema subset.
+// Strict provider schemas require every property; optional input is represented by null.
+fn strict_schema(mut schema:Value)->Value {
+    if let Some(variants)=schema["anyOf"].as_array_mut() {for variant in variants {*variant=strict_schema(variant.take());}}
+    if schema["type"]=="object" {
+        let required=schema["required"].as_array().cloned().unwrap_or_default();
+        if let Some(properties)=schema["properties"].as_object_mut() {for (key,value) in properties {let normalized=strict_schema(value.take());*value=if required.contains(&json!(key)){normalized}else{json!({"anyOf":[normalized,{"type":"null"}]})};}}
+        schema["required"]=json!(schema["properties"].as_object().map(|p|p.keys().collect::<Vec<_>>()).unwrap_or_default());schema["additionalProperties"]=json!(false);
+    }
+    schema
+}
+
 // The typed core decoder remains the final semantic validator before success.
 fn matches_schema(value:&Value,schema:&Value,depth:usize)->bool {
     if depth>16 {return false;}

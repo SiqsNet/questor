@@ -16,14 +16,15 @@ pub const URL_PASSWORD: &str = "[HASŁO UKRYTE]";
 pub const PRIVATE_KEY: &str = "[KLUCZ PRYWATNY UKRYTY]";
 
 /// Prefiks tokenu i minimalna liczba znaków `[A-Za-z0-9_-]` po nim.
+// NUL separators prevent adjacent constants from resembling a real credential in release binaries.
 const PREFIXES: &[(&str, usize)] = &[
-    ("cp_", 10), ("sk-", 10),
-    ("sk_live_", 10), ("sk_test_", 10), ("rk_live_", 10), ("rk_test_", 10), ("whsec_", 10),
-    ("github_pat_", 20), ("ghp_", 20), ("gho_", 20), ("ghu_", 20), ("ghs_", 20), ("ghr_", 20),
-    ("glpat-", 16), ("gldt-", 16), ("glrt-", 16),
-    ("xoxb-", 10), ("xoxp-", 10), ("xoxa-", 10), ("xoxr-", 10), ("xoxs-", 10), ("xapp-", 10),
-    ("AKIA", 16), ("ASIA", 16), ("AIza", 30),
-    ("hf_", 20), ("npm_", 30), ("pypi-", 50), ("dop_v1_", 20), ("shpat_", 20), ("shpss_", 20),
+    ("cp_\0", 10), ("sk-\0", 10),
+    ("sk_live_\0", 10), ("sk_test_\0", 10), ("rk_live_\0", 10), ("rk_test_\0", 10), ("whsec_\0", 10),
+    ("github_pat_\0", 20), ("ghp_\0", 20), ("gho_\0", 20), ("ghu_\0", 20), ("ghs_\0", 20), ("ghr_\0", 20),
+    ("glpat-\0", 16), ("gldt-\0", 16), ("glrt-\0", 16),
+    ("xoxb-\0", 10), ("xoxp-\0", 10), ("xoxa-\0", 10), ("xoxr-\0", 10), ("xoxs-\0", 10), ("xapp-\0", 10),
+    ("AKIA\0", 16), ("ASIA\0", 16), ("AIza\0", 30),
+    ("hf_\0", 20), ("npm_\0", 30), ("pypi-\0", 50), ("dop_v1_\0", 20), ("shpat_\0", 20), ("shpss_\0", 20),
 ];
 
 /// Nazwy kluczy (po usunięciu `_`/`-` i zmianie na małe litery) dopasowywane w całości.
@@ -123,6 +124,7 @@ fn prefixed_tokens(s: &str) -> String {
         if !word_start(bytes, i) || !matches!(bytes[i], b'c' | b's' | b'r' | b'w' | b'g' | b'x' | b'A' | b'h' | b'n' | b'p' | b'd' | b'e') { i += 1; continue; }
         let mut end = None;
         for (prefix, min) in PREFIXES {
+            let prefix = prefix.trim_end_matches('\0');
             if bytes[i..].starts_with(prefix.as_bytes()) {
                 let n = bytes[i + prefix.len()..].iter().take_while(|b| is_token_byte(**b)).count();
                 if n >= *min { end = Some(i + prefix.len() + n); break; }
