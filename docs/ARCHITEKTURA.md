@@ -16,7 +16,7 @@ React i TypeScript renderują okno. Vite przygotowuje frontend. Wywołania Tauri
 | Dane | SQLite, migracje, kopie, koszty | `store.rs`, `migrations.rs`, `backup.rs`, `pricing.rs` |
 | Integracje | Serwer i klient MCP, import/eksport | `mcp.rs`, `mcp_client.rs`, `app_api.rs` |
 
-Nazwy plików są względem `ClaudeProxyTauri/src-tauri/src/`, poza frontendem.
+Nazwy plików są względem `SourceQuestor/src-tauri/src/`, poza frontendem.
 
 ## Przebieg zadania wbudowanego agenta
 

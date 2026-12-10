@@ -32,7 +32,7 @@ target/
 *.deb
 *.lnk
 *.obj
-/ClaudeProxyTauri/src-tauri/gen/
+/SourceQuestor/src-tauri/gen/
 
 # Publikujemy wyłącznie skrypty testowe, bez toolchaina i cache
 **/.tools/*

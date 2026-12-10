@@ -55,7 +55,7 @@ Klient wymaga HTTPS, nie podąża za przekierowaniami kanału i nie przyjmuje z 
 
 ## Przygotowanie plików do wgrania
 
-Po zbudowaniu kompletnego `Wydanie`, z katalogu `ClaudeProxyTauri`:
+Po zbudowaniu kompletnego `Wydanie`, z katalogu `SourceQuestor`:
 
 ```powershell
 node .\scripts\prepare-update.cjs --release ..\Wydanie --out ..\Aktualizacje-WWW\questor

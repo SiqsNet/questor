@@ -180,7 +180,7 @@ Frontend: React, TypeScript i Vite. Backend: Rust i Tauri 2. Dane: SQLite. Termi
 Układ obecnych źródeł:
 
 ```text
-ClaudeProxyTauri/
+SourceQuestor/
   src/                 interfejs React
   src-tauri/src/       backend Rust
   browser-runtime/     most przeglądarki

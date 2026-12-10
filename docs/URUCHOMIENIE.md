@@ -24,10 +24,10 @@ Przypnij terminal po prawej, a potem przeciągnij pionowy separator. Strzałki r
 
 ## Windows ze źródeł
 
-Źródła frontendowe i backendowe znajdują się w `ClaudeProxyTauri`. Projekt ma skrypty dla przygotowanego toolchaina przenośnego albo systemowych Rust/MSVC Build Tools. Skrypt sprawdza dołączany Node.js w wersji 24.22.1; zależności instaluje z lockfile przez pnpm.
+Źródła frontendowe i backendowe znajdują się w `SourceQuestor`. Projekt ma skrypty dla przygotowanego toolchaina przenośnego albo systemowych Rust/MSVC Build Tools. Skrypt sprawdza dołączany Node.js w wersji 24.22.1; zależności instaluje z lockfile przez pnpm.
 
 ```powershell
-Set-Location .\ClaudeProxyTauri
+Set-Location .\SourceQuestor
 .\build.ps1
 ```
 
@@ -56,7 +56,7 @@ sudo apt install ./Quaestor_0.5.1_amd64.deb
 
 Potrzebne są biblioteki GTK/WebKitGTK i odpowiednie narzędzia dla używanych funkcji. Przeglądarka wymaga systemowego Node.js i obsługiwanej instalacji Edge lub Chrome. Agent lokalny domyślnie używa bash; PowerShell 7 jest opcjonalny.
 
-Build źródeł używa `ClaudeProxyTauri/build-linux.sh`, instaluje zależności w oddzielnej kopii `.linux-build` i tworzy `.deb`. Nie przenoś katalogu `node_modules` z Windows do środowiska Linux. Pełna lista pakietów systemowych jest w `ClaudeProxyTauri/README-LINUX.md` źródeł.
+Build źródeł używa `SourceQuestor/build-linux.sh`, instaluje zależności w oddzielnej kopii `.linux-build` i tworzy `.deb`. Nie przenoś katalogu `node_modules` z Windows do środowiska Linux. Pełna lista pakietów systemowych jest w `SourceQuestor/README-LINUX.md` źródeł.
 
 ## Gdy coś nie działa
 
