@@ -455,25 +455,20 @@ async fn request_text_once(state:&AppState,conv:&str,provider:Provider,cancel:Ar
     let cache_request_id=request_id.clone();
     let price_snapshot=if provider==Provider::OpenAi {match crate::pricing::snapshot(state,model){Ok(book)=>Some(book),Err(_)=>{let _=state.log("warn","pricing","snapshot","unavailable",Some(conv),json!({}),"Cennik OpenAI jest nieprawidłowy; koszt pozostanie nieznany.");None}}}else{None};
     let mut attempt=crate::reliability::Attempt::start(state,Some(conv),crate::reliability::AttemptSpec{provider:provider.key(),action:"chat",model:Some(model),request_id,purpose:&if !options.purpose.is_empty() {options.purpose.to_string()} else {format!("{}_{}",provider.key(),if direct {"direct"} else {"chat"})}},cancel.clone())?;
-    let mut metrics=None;let mut validation=Value::Null;let mut http_status=None;let mut upstream_request_id=None;let mut response_id=None;let mut native_tool_call=false;let mut native_meta:Option<NativeMeta>=None;
+    let mut provider_error=Value::Null;let mut metrics=None;let mut validation=Value::Null;let mut http_status=None;let mut upstream_request_id=None;let mut response_id=None;let mut native_tool_call=false;let mut native_meta:Option<NativeMeta>=None;
     // Pseudonimy: model widzi [IP-n]/[HOST-n]/[USER-n], odpowiedź wraca do prawdziwych wartości (pseudonyms.rs).
     crate::pseudonyms::mask_value(state,&mut body);
     if provider==Provider::OpenAi {crate::prompt_cache::prepare(&mut body,conv,history_boundary);}
     crate::prompt_cache::log_request(state,conv,&cache_request_id,provider.key(),options.purpose,&body);
     let operation=async {
         let response=state.client.post(format!("{api}{endpoint}"))
-            .bearer_auth(token).json(&body).timeout(limit).send().await.map_err(core::provider_transport_error)?;
+            .bearer_auth(&token).json(&body).timeout(limit).send().await.map_err(core::provider_transport_error)?;
         http_status=Some(response.status().as_u16());
         upstream_request_id=response.headers().get("x-request-id").and_then(|value|value.to_str().ok()).and_then(crate::reliability::safe_id);
         if !response.status().is_success() {
             let status=response.status().as_u16();
-            if status==400 && structured.is_some() {
-                let error=core::read_json(response,64*1024).await.unwrap_or_default();let message=error["error"]["message"].as_str().unwrap_or_default().to_lowercase();
-                let marker=if message.contains("tool") && ["unsupported","not support","not allowed","unavailable"].iter().any(|w|message.contains(w)){" [LIBRARY_TOOLS_UNSUPPORTED]"}else{""};
-                return Err(format!("{} HTTP 400.{marker} Sprawdź obsługę natywnych narzędzi modelu.",provider.name()));
-            }
-            let hint=if response.status().as_u16()==400 && structured.is_some() {" Sprawdź, czy model obsługuje natywne wywołania narzędzi agenta."} else {""};
-            return Err(format!("{} HTTP {}.{hint}",provider.name(),response.status().as_u16()));
+            provider_error=crate::provider_error::read(state,response,&token).await;
+            return Err(crate::provider_error::message(provider.name(),status,&provider_error,upstream_request_id.as_deref(),structured.is_some()));
         }
         let mut data=core::read_json(response,8*1024*1024).await?;
         crate::pseudonyms::unmask_value(state,&mut data);
@@ -495,7 +490,7 @@ async fn request_text_once(state:&AppState,conv:&str,provider:Provider,cancel:Ar
     };
     if result.as_ref().err().is_some_and(|e|e.starts_with("[MODEL_INCOMPLETE]")) && metrics.as_ref().and_then(|m|m["usage"]["output_tokens"].as_u64()).is_some_and(|n|n>=output as u64){result=Err("[MODEL_OUTPUT_LIMIT] Osiągnięto limit odpowiedzi; częściowe polecenie nie zostało wykonane.".into());}
     if let Some(usage)=metrics.as_ref() {crate::prompt_cache::log_usage(state,conv,&cache_request_id,usage);}
-    attempt.finish(result.as_ref().err().map(String::as_str),metrics.as_ref(),json!({"http_status":http_status,"upstream_request_id":upstream_request_id,"response_id":response_id,"validation_details":validation,"max_output_tokens":output,"timeout_ms":limit.as_millis() as u64,"reasoning_effort":body["reasoning"]["effort"],"response_contract":if structured.is_some(){"local_agent"}else{"text"},"native_tool_call":native_tool_call,"tool_count":body["tools"].as_array().map_or(0,Vec::len)}))?;
+    attempt.finish(result.as_ref().err().map(String::as_str),metrics.as_ref(),json!({"http_status":http_status,"provider_error":provider_error,"upstream_request_id":upstream_request_id,"response_id":response_id,"validation_details":validation,"max_output_tokens":output,"timeout_ms":limit.as_millis() as u64,"reasoning_effort":body["reasoning"]["effort"],"response_contract":if structured.is_some(){"local_agent"}else{"text"},"native_tool_call":native_tool_call,"tool_count":body["tools"].as_array().map_or(0,Vec::len)}))?;
     let (text,metrics)=result?;
     if cancel.load(Ordering::SeqCst) {return Err("Anulowano oczekiwanie na odpowiedź.".into());}
     Ok((text,crate::store::reported_model(&metrics["model"]),metrics["cost_usd"].as_f64(),native_meta))
@@ -1311,3 +1306,7 @@ mod native_history_tests {
 #[cfg(test)]
 #[path="openrouter_budget_regression_tests.rs"]
 mod budget_regression_tests;
+
+#[cfg(test)]
+#[path="openrouter_error_tests.rs"]
+mod provider_error_tests;

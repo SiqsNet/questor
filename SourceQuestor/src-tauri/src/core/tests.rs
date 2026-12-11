@@ -586,3 +586,21 @@ async fn terminal_screen_reaches_the_model_context_with_secrets_masked() {
     assert!(decode_proposal(huge).is_err());
 }
 
+
+#[test]
+fn production_wire_schemas_are_strict_and_have_no_null_schema_arrays() {
+    fn walk(s:&Value) {
+        if let Some(variants)=s.get("anyOf") {assert!(variants.is_array(),"anyOf must be an array: {s}");for branch in variants.as_array().unwrap(){walk(branch);}}
+        if s["type"]=="object" {
+            let properties=s["properties"].as_object().expect("object properties");let required=s["required"].as_array().expect("required array");
+            assert_eq!(required.len(),properties.len());assert_eq!(s["additionalProperties"],false);
+            for (key,child) in properties {assert!(required.contains(&json!(key)),"missing {key}");walk(child);}
+        }
+        if s["type"]=="array" {walk(s.get("items").expect("array items"));}
+    }
+    let dir=tempfile::tempdir().unwrap();let state=AppState::open(&dir.path().join("schemas.sqlite3")).unwrap();let conv=state.create().unwrap()["id"].as_str().unwrap().to_string();crate::stage_plan::enable(&state,&conv,true).unwrap();
+    for (local,ssh,browser) in [(false,false,false),(true,false,false),(true,true,true)] {
+        let mut source=schema(local,ssh,browser);crate::stage_plan::add_schema(&state,&conv,&mut source,local,ssh).unwrap();let registry=crate::tool_registry::ToolRegistry::from_schema(&source).unwrap();let ai=registry.openai_definitions();let router=registry.openrouter_definitions();
+        for (i,function) in ai.as_array().unwrap().iter().enumerate(){walk(&function["parameters"]);assert_eq!(function["parameters"],router[i]["function"]["parameters"]);}
+    }
+}

@@ -35,6 +35,7 @@ mod core;
 mod runner;
 mod diagnostics;
 mod reliability;
+mod provider_error;
 mod turn_diagnostics;
 mod ssh_policy;
 mod tool_registry;

@@ -9,13 +9,17 @@
 
 ## Windows
 
-Kompilacja publiczna z 10.12.2026, ze źródeł w tym repozytorium. Ścieżki środowiska kompilacji zastąpiono neutralnymi ścieżkami wbudowanymi w EXE.
+Kompilacja publiczna z 11.12.2026, ze źródeł w tym repozytorium. Build: `0.5.1+1796974229101`, schemat danych: `26`. Ścieżki środowiska kompilacji zastąpiono neutralnymi ścieżkami wbudowanymi w EXE.
 
 Pobierz ZIP, wypakuj katalog `Quaestor` i uruchom `Quaestor.exe`. Instalator nie jest potrzebny. Pozostaw `browser-runtime` i `docs` obok EXE. Wymagany jest Windows x64 z WebView2. Przeglądarka agenta wymaga lokalnej instalacji Edge lub Chrome; integracje Claude Code i Codex wymagają ich osobnej instalacji i logowania.
 
 Paczka nie zawiera bazy, rozmów, profilu ani poświadczeń. Przy uruchomieniu aplikacja korzysta z lokalnego profilu użytkownika. Samodzielnie skonfiguruj wybranych dostawców AI.
 
 Jeżeli pobierasz sam EXE, zamknij aplikację i używające jej adaptery MCP przed podmianą pliku. Zastąp `Quaestor.exe` w istniejącym kompletnym katalogu aplikacji.
+
+## Motywy kolorystyczne
+
+[Folder theme](../theme/README.md) zawiera 12 wtyczek JSON, każdą z paletą ciemną i jasną. Są także w katalogu theme pełnej paczki ZIP. Importuj wybrany plik w ustawieniach wtyczek Quaestora.
 
 ## Linux
 

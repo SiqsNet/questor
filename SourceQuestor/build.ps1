@@ -1,7 +1,10 @@
+param([switch]$PackageOnly)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
     . .\build-env.ps1
+    # PackageOnly reuses the already built and verified artifacts (e.g. after releasing an EXE lock).
+    if (-not $PackageOnly) {
     $pnpm = (Get-Command pnpm.cmd -ErrorAction Stop).Source
     $store = Join-Path $PSScriptRoot '.tools\pnpm-store'
     & $pnpm --config.manage-package-manager-versions=false --store-dir $store install --frozen-lockfile
@@ -12,6 +15,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Testy aplikacji nie przeszły.' }
     cargo build --locked --release --manifest-path src-tauri/Cargo.toml
     if ($LASTEXITCODE -ne 0) { throw 'Kompilacja EXE nie powiodła się.' }
+    } elseif (-not (Test-Path -LiteralPath '.\src-tauri\target\release\Quaestor.exe') -or -not (Test-Path -LiteralPath '.\dist\index.html')) {
+        throw 'PackageOnly wymaga gotowego EXE release i zbudowanego interfejsu. Najpierw uruchom build.ps1.'
+    }
     # Stały katalog wydania. Nie twórz numerowanych katalogów ani nie podbijaj wersji.
     $out = Join-Path (Split-Path -Parent $PSScriptRoot) 'Wydanie'
     $browser = Join-Path $out 'browser-runtime'
@@ -40,6 +46,7 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $out 'docs') -Force | Out-Null
     Copy-Item -LiteralPath '.\docs\local-agents.md' -Destination (Join-Path $out 'docs\local-agents.md') -Force
     Copy-Item -LiteralPath '.\docs\aktualizacje.md' -Destination (Join-Path $out 'docs\aktualizacje.md') -Force
+    Copy-Item -LiteralPath '.\docs\skille.md','.\docs\biblioteka-kontekst.md' -Destination (Join-Path $out 'docs') -Force
     $pluginDocs = Join-Path $out 'docs\wtyczki'
     New-Item -ItemType Directory -Path $pluginDocs -Force | Out-Null
     Get-ChildItem -LiteralPath '.\docs\wtyczki' -File | Copy-Item -Destination $pluginDocs -Force

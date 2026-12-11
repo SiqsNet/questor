@@ -4,15 +4,17 @@
 
 | System | Pobierz | Kompilacja |
 | --- | --- | --- |
-| Windows x64 | **[Pełna paczka portable ZIP](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor-windows-x64-portable.zip)** | 10.12.2026 |
-| Windows x64 | [Sam plik Quaestor.exe](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor.exe) | 10.12.2026 |
+| Windows x64 | **[Pełna paczka portable ZIP](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor-windows-x64-portable.zip)** | 11.12.2026 |
+| Windows x64 | [Sam plik Quaestor.exe](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor.exe) | 11.12.2026 |
 | Ubuntu / Debian amd64 | **[Pakiet DEB](https://github.com/SiqsNet/questor/raw/refs/heads/main/release/Quaestor_0.5.1_amd64.deb)** | 16.11.2026 |
 
 **Windows:** pobierz i wypakuj ZIP, następnie uruchom `Quaestor.exe`. Zachowaj katalogi `browser-runtime` i `docs`. Sam EXE jest dostępny do ręcznej podmiany w kompletnej instalacji; obsługa przeglądarki wymaga runtime’u z ZIP. Wymagany WebView2.
 
 **Linux:** pobierz DEB i zainstaluj przez `sudo apt install ./Quaestor_0.5.1_amd64.deb`. Jest to starsza gotowa kompilacja, która nie obejmuje wszystkich późniejszych zmian w kodzie `main`.
 
-[Sumy kontrolne SHA-256](release/SHA256SUMS) · [Pliki i instrukcja pobierania](release/README.md)
+[Sumy kontrolne SHA-256](release/SHA256SUMS) · [Pliki i instrukcja pobierania](release/README.md) · **[12 motywów kolorystycznych](theme/README.md)**
+
+**Aktualizacja Windows 11.12.2026:** poprawione definicje narzędzi OpenAI (strict JSON Schema), szczegółowe komunikaty błędów API oraz obsługa opcjonalnych pól. [Opis zmian](docs/ZMIANY.md).
 
 ---
 
